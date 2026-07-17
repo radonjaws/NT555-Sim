@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MESC 2026 — Instrument Signal Flow</title>
+<style>
+:root{
+  --bg:#faf9f5; --ink:#2c2c2a; --mut:#7a7a76; --line:#e2dcd0;
+  --power:#6b7280; --tone:#4a86c5; --filter:#d9a441; --amp:#5aa469; --speaker:#3a3a3a; --lfo:#7f77dd;
+  --scopebg:#12130f; --trace:#8dff8d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:18px}
+h1{font-size:21px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+/* vertical signal chain */
+.chain{margin:6px 0}
+.srow{display:grid;grid-template-columns:112px 1fr 220px;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.srow.lfo{margin-left:46px;border-color:#d9d3ec;background:#faf9ff}
+.sym{display:flex;align-items:center;justify-content:center}
+.sym svg{width:104px;height:60px}
+.disp{min-width:0}
+.bhd{color:#fff;font-weight:700;font-size:12px;padding:4px 9px;text-align:center;border-radius:6px;letter-spacing:.02em}
+.scope{display:block;width:100%;height:150px;background:var(--scopebg);border-radius:6px;margin-top:6px}
+.blabel{font-size:11px;color:var(--mut);margin-top:4px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-start}
+.cnote{font-size:11px;color:var(--mut)}
+.down{text-align:center;color:var(--mut);font-size:20px;line-height:1;margin:1px 0}
+/* knobs */
+.knob{display:flex;flex-direction:column;align-items:center;width:60px;user-select:none;touch-action:none;cursor:ns-resize}
+.kbody{fill:#efeae0;stroke:#cfc7b6;stroke-width:1.5}
+.kind{stroke:#2c2c2a;stroke-width:3;stroke-linecap:round}
+.klabel{font-size:11px;font-weight:600;margin-top:2px;text-align:center;line-height:1.05}
+.kval{font-size:10px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:5px 9px;font-size:13px}
+.seg button.on{background:var(--lfo);color:#fff}
+.led{width:11px;height:11px;border-radius:50%;background:#3a1414;display:inline-block;vertical-align:middle}
+/* generic controls */
+.controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 13px;cursor:pointer}
+button.on{background:var(--amp);color:#fff;border-color:var(--amp)}
+.hint{color:var(--mut);font-size:12px}
+/* panels */
+.panel{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:13px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.waves{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.wcell{text-align:center}
+.wscope{display:block;width:100%;height:54px;background:var(--scopebg);border-radius:6px}
+.wname{font-size:12px;font-weight:600;margin-top:4px}
+.wdesc{font-size:11px;color:var(--mut)}
+.wcell.live .wname{color:var(--amp)}
+/* fourier */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
+.fspec,.fwave{display:block;width:100%;height:150px;background:var(--scopebg);border-radius:8px;touch-action:none}
+.fcap{font-size:11px;color:var(--mut);margin:4px 2px 0}
+.fbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.fbtns .lab{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+.fbtns button{padding:5px 10px;font-size:12px}
+.tie{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:14px}
+@media(max-width:760px){.srow{grid-template-columns:88px 1fr;} .ctrl{grid-column:1/-1;justify-content:center} .waves{grid-template-columns:repeat(2,1fr)} .fgrid{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+<h1>Your instrument, as a signal</h1>
+<p class="sub">Top to bottom: power it, make a tone, shape it, amplify it, hear it — with the LFO wobbling the filter. Each row is a <b>schematic symbol → what the signal looks like → the knobs that control it.</b> <b>Turn the knobs.</b></p>
+
+<div class="chain" id="chain">
+  <div class="srow">
+    <div class="sym"><svg viewBox="0 0 104 60"><g stroke="#666" stroke-width="2" fill="none" stroke-linecap="round"><line x1="10" y1="30" x2="30" y2="30"/><line x1="30" y1="16" x2="30" y2="44"/><line x1="38" y1="22" x2="38" y2="38"/><line x1="38" y1="30" x2="58" y2="30"/><circle cx="58" cy="30" r="2.5" fill="#666"/><line x1="58" y1="30" x2="72" y2="19"/><circle cx="76" cy="30" r="2.5" fill="#666"/><line x1="76" y1="30" x2="94" y2="30"/></g><text x="12" y="52" font-size="9" fill="#888">9V battery + switch</text></svg></div>
+    <div class="disp"><div class="bhd" style="background:var(--power)">1 · Power</div><canvas class="scope" id="sc_pwr"></canvas><div class="blabel">Steady DC rails: <b>+4.5 V · GND · −4.5 V</b> — everything runs off this.</div></div>
+    <div class="ctrl"><span class="cnote">Switch on. No knob — it's just the supply.</span></div>
+  </div>
+  <div class="down">↓</div>
+  <div class="srow">
+    <div class="sym"><svg viewBox="0 0 104 60"><g stroke="#666" stroke-width="2" fill="none"><rect x="30" y="12" width="44" height="36" rx="3"/><line x1="18" y1="22" x2="30" y2="22"/><line x1="18" y1="38" x2="30" y2="38"/><line x1="74" y1="30" x2="90" y2="30"/></g><text x="40" y="34" font-size="12" fill="#666" font-weight="bold">555</text></svg></div>
+    <div class="disp"><div class="bhd" style="background:var(--tone)">2 · Tone Generator (555)</div><canvas class="scope" id="sc_tone"></canvas><div class="blabel">A raw <b>square wave</b> — rich in harmonics. <b>Tune</b> sets the pitch.</div></div>
+    <div class="ctrl" id="ctl_tone"></div>
+  </div>
+  <div class="down">↓</div>
+  <div class="srow">
+    <div class="sym"><svg viewBox="0 0 104 60"><g stroke="#666" stroke-width="2" fill="none" stroke-linejoin="round"><polygon points="36,14 36,46 66,30"/><line x1="8" y1="38" x2="36" y2="38"/><line x1="30" y1="22" x2="36" y2="22"/><line x1="66" y1="30" x2="92" y2="30"/><line x1="76" y1="30" x2="76" y2="10"/><line x1="76" y1="10" x2="60" y2="10"/><rect x="42" y="4" width="18" height="12" rx="1"/><line x1="42" y1="10" x2="30" y2="10"/><line x1="30" y1="10" x2="30" y2="22"/></g><text x="40" y="34" font-size="9" fill="#666" font-weight="bold">358</text><text x="26" y="25" font-size="10" fill="#888">−</text><text x="27" y="43" font-size="10" fill="#888">+</text><text x="48" y="13" font-size="7" fill="#888">Q</text></svg></div>
+    <div class="disp"><div class="bhd" style="background:var(--filter)">3 · Filter — 4-pole low-pass (VCF)</div><canvas class="scope" id="sc_filt"></canvas><div class="blabel"><b>Subtractive:</b> removes the high harmonics → rounder / darker, but the <b>same size</b> (no gain). <b>Cut</b> = how much; <b>Res</b> = a peak right at the cutoff.</div></div>
+    <div class="ctrl" id="ctl_filt"></div>
+  </div>
+  <div class="srow lfo">
+    <div class="sym"><svg viewBox="0 0 104 60"><g stroke="var(--lfo)" stroke-width="2" fill="none"><rect x="12" y="14" width="34" height="32" rx="3"/><path d="M16 38 q5 -16 10 0 t10 0"/><line x1="46" y1="30" x2="62" y2="30"/><circle cx="72" cy="30" r="6" fill="#ffdede" stroke="#c33"/></g><text x="14" y="57" font-size="8" fill="var(--lfo)">LM358 · LED</text></svg></div>
+    <div class="disp"><div class="bhd" style="background:var(--lfo)">LFO <span class="led" id="led"></span></div><canvas class="scope" id="sc_lfo"></canvas><div class="blabel"><b>↑ wiggles the Filter's cutoff</b> — that's the wobble. Slow wave; the LED blinks at its rate.</div></div>
+    <div class="ctrl" id="ctl_lfo"></div>
+  </div>
+  <div class="down">↓</div>
+  <div class="srow">
+    <div class="sym"><svg viewBox="0 0 104 60"><g stroke="#666" stroke-width="2" fill="none"><line x1="10" y1="30" x2="34" y2="30"/><polygon points="34,12 34,48 70,30"/><line x1="70" y1="30" x2="92" y2="30"/></g><text x="37" y="34" font-size="9" fill="#666">LM386</text></svg></div>
+    <div class="disp"><div class="bhd" style="background:var(--amp)">4 · Amp (LM386)</div><canvas class="scope" id="sc_amp"></canvas><div class="blabel">Same wave, <b>bigger</b>. Flat at 0; near the top it <b>clips back toward a square</b>.</div></div>
+    <div class="ctrl" id="ctl_amp"></div>
+  </div>
+  <div class="down">↓</div>
+  <div class="srow">
+    <div class="sym"><svg viewBox="0 0 104 60"><g stroke="#666" stroke-width="2" fill="none"><line x1="14" y1="30" x2="30" y2="30"/><rect x="30" y="22" width="9" height="16"/><polygon points="39,18 39,42 58,52 58,8"/><path d="M64 20 q7 10 0 20" stroke="#5aa469"/><path d="M70 14 q11 16 0 32" stroke="#5aa469"/></g></svg></div>
+    <div class="disp"><div class="bhd" style="background:var(--speaker)">5 · Speaker</div><canvas class="scope" id="sc_spk"></canvas><div class="blabel">Moving air = <b>sound</b>.</div></div>
+    <div class="ctrl"><span class="cnote">What you actually hear.</span></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="note" class="on">● Note: ON</button>
+  <button id="sound">🔊 Sound: off</button>
+  <span class="hint">Drag a knob up/down. Double-click a knob to reset. “Sound” plays the same signal you see.</span>
+</div>
+
+<div class="panel">
+  <h2>Timbre = the shape of the wave</h2>
+  <p class="hint" style="margin:-2px 0 12px;font-size:13px">Same pitch, same loudness, no fade-in — <b>just the sustained shape</b>. That shape is <b>timbre</b>: it's why a flute and a violin on the same note sound different. The last one is <b>your instrument, live</b> — change the knobs above and watch it move.</p>
+  <div class="waves" id="waves"></div>
+</div>
+
+<div class="panel">
+  <h2>Build a wave from harmonics (Fourier)</h2>
+  <p class="hint" style="margin:-2px 0 10px;font-size:13px">Every sound above is just <b>sine waves stacked up</b>. Drag the bars to add harmonics (1 = the pitch, 2 = an octave up, 3, 4 …) and watch the shape appear. This is the <b>opposite</b> of the filter: here you <b>add</b> harmonics; the filter <b>removes</b> them.</p>
+  <div class="fgrid">
+    <div><canvas class="fspec" id="fspec"></canvas><div class="fcap">Harmonics 1–12 — drag the bars (taller = more of that harmonic)</div></div>
+    <div><canvas class="fwave" id="fwave"></canvas><div class="fcap">The resulting wave</div></div>
+  </div>
+  <div class="fbtns">
+    <span class="lab">Snap to:</span>
+    <button data-p="Sine">sine</button><button data-p="Square">square</button><button data-p="Sawtooth">saw</button><button data-p="Triangle">triangle</button>
+    <span class="lab" style="margin-left:6px">Instruments:</span>
+    <button data-p="Flute">flute</button><button data-p="Clarinet">clarinet</button><button data-p="Violin">violin</button><button data-p="Trumpet">trumpet</button><button data-p="Voice">voice</button><button data-p="Organ">organ</button>
+  </div>
+  <div class="fbtns" style="margin-top:6px">
+    <span class="lab">Quick:</span>
+    <button data-f="odd">odds only</button><button data-f="even">evens only</button><button data-f="all">all up</button><button data-f="clear">clear</button>
+    <button id="fhear" style="margin-left:8px">🔊 Hear this wave</button>
+  </div>
+</div>
+
+<div class="tie">
+  Your <b>555</b> makes that harmonic-rich square. The <b>Filter</b> is subtractive — it takes harmonics <i>away</i> (Cut) and can ring at one of them (Res). The <b>LFO</b> slowly moves the cutoff, so the harmonics come and go — that's the wobble. The <b>Amp</b> makes it big enough to move the <b>Speaker</b>. And every instrument's timbre is just a different stack of the harmonics — the same ones you dragged in the box above.
+</div>
+</div>
+
+<script>
+// ================= state =================
+const S={tune:0.5,cut:0.62,res:0.15,lfoRate:0.28,lfoAmt:0.35,vol:0.7,shape:'square',note:true};
+let actx=null,running=false,fhearing=false;   // audio (declared early: au() runs during knob init)
+
+// ================= knob =================
+function makeKnob(mount,label,init,onChange){
+  const wrap=document.createElement('div'); wrap.className='knob';
+  wrap.innerHTML='<svg viewBox="0 0 56 56" width="52" height="52"><circle cx="28" cy="28" r="21" class="kbody"/><line x1="28" y1="28" x2="28" y2="10" class="kind"/></svg>'
+    +'<div class="klabel">'+label+'</div><div class="kval">0</div>';
+  mount.appendChild(wrap);
+  let v=init; const ind=wrap.querySelector('.kind'), val=wrap.querySelector('.kval');
+  function render(){ const a=(-135+v*270)*Math.PI/180,cx=28,cy=28,r=17;
+    ind.setAttribute('x2',(cx+r*Math.sin(a)).toFixed(1)); ind.setAttribute('y2',(cy-r*Math.cos(a)).toFixed(1));
+    val.textContent=Math.round(v*100); onChange(v); }
+  let drag=false,lastY=0;
+  wrap.addEventListener('pointerdown',e=>{drag=true;lastY=e.clientY;wrap.setPointerCapture(e.pointerId);e.preventDefault();});
+  wrap.addEventListener('pointermove',e=>{ if(!drag)return; v=Math.min(1,Math.max(0,v+(lastY-e.clientY)/160)); lastY=e.clientY; render();});
+  window.addEventListener('pointerup',()=>{drag=false;});
+  wrap.addEventListener('dblclick',()=>{v=init;render();});
+  render();
+}
+makeKnob(document.getElementById('ctl_tone'),'Tune',S.tune,v=>{S.tune=v;au();});
+makeKnob(document.getElementById('ctl_filt'),'Filter Cut',S.cut,v=>{S.cut=v;au();});
+makeKnob(document.getElementById('ctl_filt'),'Filter Res',S.res,v=>{S.res=v;au();});
+makeKnob(document.getElementById('ctl_lfo'),'LFO Rate',S.lfoRate,v=>{S.lfoRate=v;au();});
+makeKnob(document.getElementById('ctl_lfo'),'LFO Amt',S.lfoAmt,v=>{S.lfoAmt=v;au();});
+(function(){ const seg=document.createElement('div'); seg.className='seg'; seg.id='shape';
+  seg.innerHTML='<button data-s="square" class="on">⊓</button><button data-s="ramp">╱</button><button data-s="saw">╲</button>';
+  const box=document.createElement('div'); box.style.cssText='display:flex;flex-direction:column;align-items:center';
+  box.appendChild(seg); const lab=document.createElement('div'); lab.className='kval'; lab.style.marginTop='3px'; lab.textContent='LFO shape'; box.appendChild(lab);
+  document.getElementById('ctl_lfo').appendChild(box);
+  seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    seg.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); S.shape=b.dataset.s; audioLfoType(); au(); }));
+})();
+makeKnob(document.getElementById('ctl_amp'),'Volume',S.vol,v=>{S.vol=v;au();});
+
+const noteBtn=document.getElementById('note');
+noteBtn.addEventListener('click',()=>{ S.note=!S.note; noteBtn.classList.toggle('on',S.note);
+  noteBtn.textContent=S.note?'● Note: ON':'○ Note: off'; au(); });
+
+// ================= canvas helpers =================
+function setup(id){ const c=document.getElementById(id); if(!c)return null; const r=c.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1; c.width=Math.max(1,r.width*dpr); c.height=Math.max(1,r.height*dpr);
+  const x=c.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); return {c,x,w:r.width,h:r.height}; }
+function clear(o){ o.x.clearRect(0,0,o.w,o.h); }
+function trace(o,s,color,lw){ const {x,w,h}=o; x.lineWidth=lw||2; x.strokeStyle=color; x.beginPath();
+  for(let i=0;i<s.length;i++){ const px=i/(s.length-1)*w, py=h/2 - s[i]*(h/2-5); i?x.lineTo(px,py):x.moveTo(px,py);} x.stroke(); }
+function centerLine(o){ const {x,w,h}=o; x.save(); x.strokeStyle='rgba(150,150,140,0.35)'; x.lineWidth=1; x.setLineDash([3,3]);
+  x.beginPath(); x.moveTo(w/2,3); x.lineTo(w/2,h-3); x.stroke(); x.setLineDash([]); x.restore(); }
+
+// ================= harmonics (chain) =================
+const K=64;
+function sqAmp(k){ return (k%2===1)? 1/k : 0; }
+// Lanczos sigma window — tames the Gibbs ringing in the reconstructed (filtered) wave
+const sig=new Float32Array(K+1); sig[0]=1; for(let k=1;k<=K;k++){ const a=Math.PI*k/(K+1); sig[k]=Math.sin(a)/a; }
+let sqPeak=0; (function(){ const M=512; for(let i=0;i<M;i++){ let s=0; const th=2*Math.PI*i/M; for(let k=1;k<=K;k++){ const a=sqAmp(k); if(a) s+=a*sig[k]*Math.sin(k*th);} if(Math.abs(s)>sqPeak)sqPeak=Math.abs(s);} })();
+
+// ================= timbre cells =================
+const INSTR=[
+ {name:'Tuning fork',desc:'pure',h:[1]},
+ {name:'Flute',desc:'almost pure',h:[1,0.2,0.08]},
+ {name:'Clarinet',desc:'hollow · odd',h:[1,0,0.5,0,0.33,0,0.24]},
+ {name:'Violin',desc:'buzzy · saw',h:[1,0.5,0.33,0.25,0.2,0.16,0.14,0.12]},
+ {name:'Trumpet',desc:'bright',h:[0.7,0.9,1,0.85,0.9,0.7,0.6,0.5,0.4,0.3]},
+ {name:'Voice “ahh”',desc:'formant',h:[0.5,0.85,1,0.7,0.4,0.6,0.5,0.3,0.2]},
+ {name:'Organ',desc:'additive',h:[1,0,0.6,0,0,0,0,0.4]},
+ {name:'Your instrument',desc:'live output',live:true,h:[1]},
+];
+(function(){ const wd=document.getElementById('waves');
+  INSTR.forEach((ins,i)=>{ const c=document.createElement('div'); c.className='wcell'+(ins.live?' live':'');
+    c.innerHTML='<canvas class="wscope" id="wsc_'+i+'"></canvas><div class="wname">'+ins.name+'</div><div class="wdesc">'+ins.desc+'</div>';
+    wd.appendChild(c);
+    let peak=0; for(let x=0;x<300;x++){ let s=0; const b=2*Math.PI*x/300; for(let n=1;n<=ins.h.length;n++) s+=ins.h[n-1]*Math.sin(n*b); peak=Math.max(peak,Math.abs(s)); }
+    ins.norm=peak||1; });
+})();
+
+// ================= fourier playground =================
+const H=12; let harm=new Float32Array(H);
+const presets={
+ Sine:[1],
+ Square:[1,0,0.333,0,0.2,0,0.143,0,0.111,0,0.091,0],
+ Sawtooth:[1,0.5,0.333,0.25,0.2,0.167,0.143,0.125,0.111,0.1,0.091,0.083],
+ Triangle:[1,0,0.111,0,0.04,0,0.02,0,0.012,0,0.008,0],
+ Flute:[1,0.2,0.08],Clarinet:[1,0,0.5,0,0.33,0,0.24],
+ Violin:[1,0.5,0.33,0.25,0.2,0.16,0.14,0.12],
+ Trumpet:[0.7,0.9,1,0.85,0.9,0.7,0.6,0.5,0.4,0.3],
+ Voice:[0.5,0.85,1,0.7,0.4,0.6,0.5,0.3,0.2],Organ:[1,0,0.6,0,0,0,0,0.4],
+};
+function setPreset(name){ const p=presets[name]||[]; let m=0; for(let i=0;i<H;i++){ harm[i]=p[i]||0; m=Math.max(m,harm[i]); }
+  if(m>0) for(let i=0;i<H;i++) harm[i]/=m; onHarmChange(); }
+setPreset('Square');
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>setPreset(b.dataset.p)));
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{ const f=b.dataset.f;
+  if(f==='clear') harm.fill(0);
+  else if(f==='all'){ for(let i=0;i<H;i++) harm[i]=1/(i+1); let m=harm[0]; for(let i=0;i<H;i++) harm[i]/=m; }
+  else if(f==='odd'){ for(let i=0;i<H;i++) if((i+1)%2===0) harm[i]=0; }
+  else if(f==='even'){ for(let i=0;i<H;i++) if((i+1)%2===1) harm[i]=0; }
+  onHarmChange(); }));
+// spectrum editor (pointer paints bar heights)
+let FSPEC,FWAVE;
+function specEdit(e){ const o=FSPEC; if(!o)return; const rect=o.c.getBoundingClientRect();
+  const x=e.clientX-rect.left, y=e.clientY-rect.top; const bw=o.w/H; let i=Math.floor(x/bw);
+  if(i<0)i=0; if(i>H-1)i=H-1; harm[i]=Math.min(1,Math.max(0,1-y/o.h)); onHarmChange(); }
+function bindSpec(){ const c=document.getElementById('fspec'); let down=false;
+  c.addEventListener('pointerdown',e=>{down=true;c.setPointerCapture(e.pointerId);specEdit(e);e.preventDefault();});
+  c.addEventListener('pointermove',e=>{if(down)specEdit(e);});
+  window.addEventListener('pointerup',()=>{down=false;}); }
+function onHarmChange(){ if(fhearing) buildFourierWave(); }
+
+// ================= canvases =================
+let PWR,TONE,FILT,LFOc,AMP,SPK,waveScopes=[];
+function setupAll(){ PWR=setup('sc_pwr');TONE=setup('sc_tone');FILT=setup('sc_filt');LFOc=setup('sc_lfo');AMP=setup('sc_amp');SPK=setup('sc_spk');
+  waveScopes=INSTR.map((_,i)=>setup('wsc_'+i)); FSPEC=setup('fspec'); FWAVE=setup('fwave'); }
+window.addEventListener('resize',setupAll); setupAll(); bindSpec();
+
+// ================= animation =================
+const N=220, TILES=6; let tPhase=0,lPhase=0,wphase=0,last=performance.now(), lastAmp=new Float32Array(N);
+function lfoWave(ph){ const t=((ph%1)+1)%1; if(S.shape==='saw')return 1-2*t; if(S.shape==='ramp')return 2*t-1; return t<0.5?1:-1; }
+function lfoHz(){ return 0.15 * Math.pow(200, S.lfoRate); }   // log/audio taper: ~0.15 Hz → ~30 Hz
+// time-domain biquad low-pass (ripple-free — no Gibbs); cascade two for a 4-pole
+function biquad(fc,Q){ const w0=2*Math.PI*Math.min(0.49,Math.max(0.0008,fc)), cw=Math.cos(w0), sw=Math.sin(w0), al=sw/(2*Q), a0=1+al;
+  return {b0:(1-cw)/2/a0, b1:(1-cw)/a0, b2:(1-cw)/2/a0, a1:-2*cw/a0, a2:(1-al)/a0}; }
+function runBiquad(buf,c){ const o=new Float32Array(buf.length); let x1=0,x2=0,y1=0,y2=0;
+  for(let j=0;j<buf.length;j++){ const x=buf[j]; const y=c.b0*x+c.b1*x1+c.b2*x2-c.a1*y1-c.a2*y2; x2=x1;x1=x;y2=y1;y1=y; o[j]=y; } return o; }
+// ONE settled period of the SAME ideal square (±1) run through a cascaded 4-pole low-pass — time-domain, so no Gibbs
+function filterPeriod(fc,Q1,Q2,R,PER){ const c1=biquad(fc,Q1), c2=biquad(fc,Q2), L=R*PER, out=new Float32Array(R);
+  let x1=0,x2=0,y1=0,y2=0,X1=0,X2=0,Y1=0,Y2=0;
+  for(let j=0;j<L;j++){ const x=(Math.sin(2*Math.PI*(j%R)/R)>=0?1:-1);      // the ideal square = filter input
+    const s1=c1.b0*x+c1.b1*x1+c1.b2*x2-c1.a1*y1-c1.a2*y2; x2=x1;x1=x;y2=y1;y1=s1;
+    const s2=c2.b0*s1+c2.b1*X1+c2.b2*X2-c2.a1*Y1-c2.a2*Y2; X2=X1;X1=s1;Y2=Y1;Y1=s2;
+    if(j>=L-R) out[j-(L-R)]=s2; }                                          // keep the last period (settled)
+  return out; }
+
+function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now;
+  tPhase+=dt*(0.4+S.tune*1.4);   // audio waveforms drift (original speed)
+  lPhase+=dt*lfoHz();
+  wphase+=dt*0.9;                // timbre + fourier drift (original speed)
+  const lval=lfoWave(lPhase), gate=S.note?1:0;
+  auMod(lval);                   // audible cutoff follows the SAME value drawn at the LFO center line → transitions line up
+  // Power rails
+  if(PWR){ clear(PWR); centerLine(PWR); const {x,w,h}=PWR; x.lineWidth=2; ['+4.5V','GND','−4.5V'].forEach((t,i)=>{ const p=[0.3,0.5,0.7][i];
+    x.strokeStyle='#6b8f6b'; x.setLineDash(i===1?[4,4]:[]); x.beginPath(); x.moveTo(4,h*p); x.lineTo(w-4,h*p); x.stroke();
+    x.setLineDash([]); x.fillStyle='#8dff8d'; x.font='9px monospace'; x.fillText(t,6,h*p-3); }); }
+  // ideal square → 4-pole low-pass (frequency-domain, smooth), drifting
+  const cyc=1.6+S.tune*3.0;
+  const kc=1.0+S.cut*36;
+  const kcEff=Math.max(0.8,kc*(1+0.9*S.lfoAmt*lval));
+  const R=96, period=filterPeriod(Math.min(0.47,kcEff/R),0.707+S.res*8,0.707,R,64);  // cutoff at harmonic kcEff
+  const scroll=tPhase/(2*Math.PI);
+  const tone=new Float32Array(N), filt=new Float32Array(N);
+  for(let i=0;i<N;i++){ const th=2*Math.PI*cyc*i/N+tPhase;
+    tone[i]=gate*(Math.sin(th)>=0?1:-1)*0.4;    // the 555 makes a clean, ideal square (scaled to leave room for filter ringing)
+    const ph=(((cyc*i/N+scroll)%1)+1)%1, fi=ph*R, i0=fi|0, fr=fi-i0;       // sample the settled filtered period, scrolling
+    filt[i]=gate*(period[i0]*(1-fr)+period[(i0+1)%R]*fr); }
+  if(TONE){ clear(TONE); centerLine(TONE); trace(TONE,tone,'#8dff8d',2); }
+  if(FILT){ clear(FILT); centerLine(FILT); const fd=new Float32Array(N); for(let i=0;i<N;i++) fd[i]=filt[i]*0.4; trace(FILT,tone,'#3c5a3c',1); trace(FILT,fd,'#ffd47a',2); }
+  // LFO scope — drifts; the dashed center line is "now" (its value there drives the filter, the LED, and the sound)
+  if(LFOc){ clear(LFOc); centerLine(LFOc); const lf=new Float32Array(N); for(let i=0;i<N;i++) lf[i]=lfoWave(lPhase+(i/N-0.5)*1.6)*0.8; trace(LFOc,lf,'#c3b8ff',2); }
+  const ledOn=(lval>0&&gate); const led=document.getElementById('led'); led.style.background=ledOn?'#ff4d4d':'#3a1414'; led.style.boxShadow=ledOn?'0 0 7px #ff4d4d':'none';
+  // Amp: flat at 0, clips toward square near max
+  const g=(S.vol/0.8)*(1+4*Math.max(0,S.vol-0.8)/0.2);
+  const amp=new Float32Array(N); for(let i=0;i<N;i++) amp[i]=Math.max(-1,Math.min(1,filt[i]*g)); lastAmp=amp;
+  if(AMP){ clear(AMP); centerLine(AMP); trace(AMP,amp,'#8dff8d',2.5); }
+  // Speaker
+  if(SPK){ clear(SPK); const {x,w,h}=SPK; let rms=0; for(let i=0;i<N;i++)rms+=amp[i]*amp[i]; rms=Math.sqrt(rms/N);
+    const cx=w*0.3,cy=h/2; x.fillStyle='#8dff8d'; x.beginPath(); x.moveTo(cx-9,cy-8); x.lineTo(cx-2,cy-8); x.lineTo(cx+7,cy-15); x.lineTo(cx+7,cy+15); x.lineTo(cx-2,cy+8); x.lineTo(cx-9,cy+8); x.closePath(); x.fill();
+    for(let k=1;k<=4;k++){ x.strokeStyle='rgba(141,255,141,'+(rms*(1.1-k*0.22))+')'; x.lineWidth=2; x.beginPath(); x.arc(cx+7,cy,k*10+(now*0.04)%10,-Math.PI/3,Math.PI/3); x.stroke(); } }
+  // timbre cells (drift; last cell = live amp)
+  for(let i=0;i<waveScopes.length;i++){ const o=waveScopes[i]; if(!o)continue; const ins=INSTR[i];
+    if(ins.live){ clear(o); trace(o,amp,'#8dff8d',2); continue; }
+    const M=130,sm=new Float32Array(M); for(let k=0;k<M;k++){ let s=0; const b=2*Math.PI*2.2*k/M+wphase; for(let n=1;n<=ins.h.length;n++) s+=ins.h[n-1]*Math.sin(n*b); sm[k]=s/ins.norm*0.9; }
+    clear(o); trace(o,sm,'#8dff8d',2); }
+  // fourier spectrum (static bars) + resulting wave (drifts)
+  if(FSPEC){ const o=FSPEC; clear(o); const {x,w,h}=o; const bw=w/H;
+    for(let i=0;i<H;i++){ const bh=harm[i]*(h-14); x.fillStyle=(i%2===0)?'#4a86c5':'#7f77dd'; x.fillRect(i*bw+3,h-12-bh,bw-6,bh);
+      x.fillStyle='#9a9a92'; x.font='9px monospace'; x.fillText(i+1,i*bw+bw/2-3,h-2); } }
+  if(FWAVE){ const o=FWAVE; clear(o); const M=260,sm=new Float32Array(M); let pk=0;
+    for(let k=0;k<M;k++){ let s=0; const b=2*Math.PI*2*k/M+wphase; for(let i=0;i<H;i++){ if(harm[i]) s+=harm[i]*Math.sin((i+1)*b);} sm[k]=s; pk=Math.max(pk,Math.abs(s)); }
+    const nz=pk>0.001?0.92/pk:0; for(let k=0;k<M;k++) sm[k]*=nz; trace(o,sm,'#8dff8d',2); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ================= optional Web Audio =================
+function ensureCtx(){ if(!actx){ actx=new (window.AudioContext||window.webkitAudioContext)(); } if(actx.state==='suspended') actx.resume(); return actx; }
+let osc=null,f1=null,f2=null,drive=null,shaper=null,master=null;
+const soundBtn=document.getElementById('sound');
+soundBtn.addEventListener('click',()=>{
+  if(!running){ try{ ensureCtx();
+    osc=actx.createOscillator(); osc.type='square';
+    f1=actx.createBiquadFilter(); f1.type='lowpass'; f2=actx.createBiquadFilter(); f2.type='lowpass'; // cascade → ~4-pole
+    drive=actx.createGain();                                   // Volume → also overdrives into the clipper
+    shaper=actx.createWaveShaper(); shaper.oversample='4x';    // hard clip (matches the amp scope going to a square)
+    { const n=1024,c=new Float32Array(n); for(let i=0;i<n;i++){ const x=i/(n-1)*2-1; c[i]=Math.max(-1,Math.min(1,x)); } shaper.curve=c; }
+    master=actx.createGain(); master.gain.value=0;
+    osc.connect(f1); f1.connect(f2); f2.connect(drive); drive.connect(shaper); shaper.connect(master); master.connect(actx.destination);
+    osc.start(); running=true; soundBtn.classList.add('on'); soundBtn.textContent='🔊 Sound: on'; au();
+  }catch(e){ soundBtn.textContent='🔊 (unavailable)'; } }
+  else { running=false; try{osc.stop();}catch(e){} soundBtn.classList.remove('on'); soundBtn.textContent='🔊 Sound: off'; }
+});
+function audioLfoType(){ /* LFO is applied to the cutoff in auMod(), from the on-screen value — nothing to set here */ }
+function au(){ if(!running||!actx)return; const t=actx.currentTime;
+  osc.frequency.setTargetAtTime(60+S.tune*640,t,0.02);
+  f1.Q.setTargetAtTime(0.707+S.res*8,t,0.02); f2.Q.setTargetAtTime(0.707,t,0.02);
+  const gv=(S.vol/0.8)*(1+4*Math.max(0,S.vol-0.8)/0.2);   // same curve as the amp scope: quiet→loud, clips near max
+  drive.gain.setTargetAtTime(gv,t,0.02);
+  master.gain.setTargetAtTime(S.note?0.22:0,t,0.03);
+}
+// audible filter cutoff = the SAME LFO value drawn at the center line → its transitions line up with the scope + blink
+function auMod(lval){ if(!running||!actx)return; const base=160+S.cut*6000;
+  const f=Math.max(60,Math.min(14000, base*(1+0.9*S.lfoAmt*lval)));
+  f1.frequency.setTargetAtTime(f,actx.currentTime,0.008); f2.frequency.setTargetAtTime(f,actx.currentTime,0.008);
+}
+// fourier "hear" — additive tone via a PeriodicWave
+let fosc=null,fgain=null;
+const fhearBtn=document.getElementById('fhear');
+function buildFourierWave(){ if(!fosc)return; const real=new Float32Array(H+1), imag=new Float32Array(H+1);
+  for(let i=0;i<H;i++) imag[i+1]=harm[i]; const pw=actx.createPeriodicWave(real,imag,{disableNormalization:false}); fosc.setPeriodicWave(pw); }
+fhearBtn.addEventListener('click',()=>{
+  if(!fhearing){ try{ ensureCtx(); fosc=actx.createOscillator(); fgain=actx.createGain(); fgain.gain.value=0.16; fosc.frequency.value=196;
+    fosc.connect(fgain); fgain.connect(actx.destination); buildFourierWave(); fosc.start(); fhearing=true; fhearBtn.classList.add('on'); fhearBtn.textContent='🔊 Stop';
+  }catch(e){ fhearBtn.textContent='(unavailable)'; } }
+  else { fhearing=false; try{fosc.stop();}catch(e){} fhearBtn.classList.remove('on'); fhearBtn.textContent='🔊 Hear this wave'; }
+});
+</script>
+</body></html>
